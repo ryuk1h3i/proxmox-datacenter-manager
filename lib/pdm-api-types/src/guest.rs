@@ -170,9 +170,6 @@ pub struct UpdateQemu {
     /// Native PVE guest-agent property string.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agent: Option<String>,
-    /// Guest tags as a semicolon-separated list.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tags: Option<String>,
     /// Comma-separated configuration properties to delete.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delete: Option<String>,
@@ -217,9 +214,6 @@ pub struct UpdateLxc {
     /// Native PVE container feature string.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub features: Option<String>,
-    /// Container tags as a semicolon-separated list.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tags: Option<String>,
     /// Start the container during node boot.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub onboot: Option<bool>,

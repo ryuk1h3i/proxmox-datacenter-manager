@@ -144,6 +144,7 @@ pub async fn create_qemu(
             remote: { schema: REMOTE_ID_SCHEMA },
             node: { schema: NODE_SCHEMA, optional: true },
             vmid: { schema: VMID_SCHEMA },
+            tags: { type: String, optional: true },
             config: { type: UpdateQemu, flatten: true },
         },
     },
@@ -156,11 +157,15 @@ pub async fn qemu_update_config(
     remote: String,
     node: Option<String>,
     vmid: u32,
-    config: UpdateQemu,
+    tags: Option<String>,
+    mut config: UpdateQemu,
 ) -> Result<(), Error> {
     let pve = connect_to_remote_by_id(&remote)?;
     let node = find_node_for_vm(node, vmid, pve.as_ref()).await?;
     let client = raw_client_to_remote_by_id(&remote)?;
+    if let Some(tags) = tags {
+        config.extra.insert("tags".into(), Value::String(tags));
+    }
     let path = format!("/api2/extjs/nodes/{node}/qemu/{vmid}/config");
     client.put(&path, &config).await?.nodata()?;
     Ok(())

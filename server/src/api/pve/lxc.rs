@@ -147,6 +147,7 @@ pub async fn create_lxc(
             remote: { schema: REMOTE_ID_SCHEMA },
             node: { schema: NODE_SCHEMA, optional: true },
             vmid: { schema: VMID_SCHEMA },
+            tags: { type: String, optional: true },
             config: { type: UpdateLxc, flatten: true },
         },
     },
@@ -159,11 +160,15 @@ pub async fn lxc_update_config(
     remote: String,
     node: Option<String>,
     vmid: u32,
-    config: UpdateLxc,
+    tags: Option<String>,
+    mut config: UpdateLxc,
 ) -> Result<(), Error> {
     let pve = connect_to_remote_by_id(&remote)?;
     let node = find_node_for_vm(node, vmid, pve.as_ref()).await?;
     let client = raw_client_to_remote_by_id(&remote)?;
+    if let Some(tags) = tags {
+        config.extra.insert("tags".into(), Value::String(tags));
+    }
     let path = format!("/api2/extjs/nodes/{node}/lxc/{vmid}/config");
     client.put(&path, &config).await?.nodata()?;
     Ok(())
@@ -587,9 +592,7 @@ pub async fn lxc_get_status(
         },
     },
     returns: { type: RemoteUpid },
-    access: {
-        permission: &Permission::Privilege(&["resource", "{remote}", "guest", "{vmid}"], PRIV_RESOURCE_MANAGE, false),
-    },
+    access: { permission: &Permission::Anybody },
 )]
 /// Start a remote lxc container.
 pub async fn lxc_start(
@@ -658,7 +661,10 @@ lxc_action!(lxc_suspend, "suspend", "Suspend an LXC container.");
     input: {
         properties: {
             remote: { schema: REMOTE_ID_SCHEMA },
-            node: { schema: NODE_SCHEMA, optional: true },
+            node: {
+                schema: NODE_SCHEMA,
+                optional: true,
+            },
             vmid: { schema: VMID_SCHEMA },
         },
     },
@@ -689,7 +695,10 @@ pub async fn lxc_template(
     input: {
         properties: {
             remote: { schema: REMOTE_ID_SCHEMA },
-            node: { schema: NODE_SCHEMA, optional: true },
+            node: {
+                schema: NODE_SCHEMA,
+                optional: true,
+            },
             vmid: { schema: VMID_SCHEMA },
         },
     },
