@@ -227,6 +227,7 @@ impl yew::Component for QemuOverviewPanelComp {
         let status = match &self.status.data {
             Some(status) => status,
             None => &QemuStatus {
+                uid: None,
                 agent: None,
                 clipboard: None,
                 cpu: Some(props.info.cpu),

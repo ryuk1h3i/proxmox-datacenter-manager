@@ -147,7 +147,11 @@ pub async fn create_lxc(
             remote: { schema: REMOTE_ID_SCHEMA },
             node: { schema: NODE_SCHEMA, optional: true },
             vmid: { schema: VMID_SCHEMA },
-            tags: { type: String, optional: true },
+            tags: {
+                description: "Semicolon-separated guest tags.",
+                type: String,
+                optional: true,
+            },
             config: { type: UpdateLxc, flatten: true },
         },
     },
@@ -161,8 +165,9 @@ pub async fn lxc_update_config(
     node: Option<String>,
     vmid: u32,
     tags: Option<String>,
-    mut config: UpdateLxc,
+    config: UpdateLxc,
 ) -> Result<(), Error> {
+    let mut config = config;
     let pve = connect_to_remote_by_id(&remote)?;
     let node = find_node_for_vm(node, vmid, pve.as_ref()).await?;
     let client = raw_client_to_remote_by_id(&remote)?;
@@ -1040,6 +1045,7 @@ pub async fn lxc_migrate(
     }
 
     let params = pve_api_types::MigrateLxc {
+        skip_config_check: None,
         bwlimit,
         online,
         restart,
@@ -1191,6 +1197,7 @@ pub async fn lxc_remote_migrate(
 
     log::info!("forwarding remote migration requested");
     let params = pve_api_types::RemoteMigrateLxc {
+        allow_new_uid: None,
         target_bridge,
         target_storage,
         delete: Some(delete),

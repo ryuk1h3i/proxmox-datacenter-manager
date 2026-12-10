@@ -326,12 +326,15 @@ pub(crate) fn filename_from_url(url: &str) -> Option<String> {
 pub(crate) fn render_content_type(ty: &StorageContent) -> String {
     match ty {
         StorageContent::Backup => tr!("Backup"),
+        StorageContent::CtVol => tr!("Container volume"),
         StorageContent::Images => tr!("Disk Image"),
         StorageContent::Import => tr!("Import"),
         StorageContent::Iso => tr!("ISO image"),
         StorageContent::Rootdir => tr!("Container"),
         StorageContent::Snippets => tr!("Snippets"),
         StorageContent::Vztmpl => tr!("Container template"),
+        StorageContent::VmState => tr!("VM state"),
+        StorageContent::VmVol => tr!("VM volume"),
         StorageContent::None => tr!("None"),
         StorageContent::UnknownEnumValue(value) => tr!("unknown content type ({0})", value),
     }

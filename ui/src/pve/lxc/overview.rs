@@ -229,6 +229,7 @@ impl yew::Component for LxcanelComp {
         let status = match &self.status.data {
             Some(status) => status,
             None => &LxcStatus {
+                uid: None,
                 cpu: Some(props.info.cpu),
                 cpus: Some(props.info.maxcpu),
                 diskread: None,
