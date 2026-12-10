@@ -592,7 +592,9 @@ pub async fn lxc_get_status(
         },
     },
     returns: { type: RemoteUpid },
-    access: { permission: &Permission::Anybody },
+    access: {
+        permission: &Permission::Privilege(&["resource", "{remote}", "guest", "{vmid}"], PRIV_RESOURCE_MANAGE, false),
+    },
 )]
 /// Start a remote lxc container.
 pub async fn lxc_start(
@@ -661,10 +663,7 @@ lxc_action!(lxc_suspend, "suspend", "Suspend an LXC container.");
     input: {
         properties: {
             remote: { schema: REMOTE_ID_SCHEMA },
-            node: {
-                schema: NODE_SCHEMA,
-                optional: true,
-            },
+            node: { schema: NODE_SCHEMA, optional: true },
             vmid: { schema: VMID_SCHEMA },
         },
     },
