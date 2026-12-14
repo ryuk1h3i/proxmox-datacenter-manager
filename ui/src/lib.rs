@@ -120,30 +120,22 @@ pub(crate) fn open_upgrade_shell<C: yew::Component>(
     remote: &str,
     node: &str,
 ) {
-    use proxmox_yew_comp::percent_encoding::percent_encode_component;
-
     let Some(entry) = get_remote(link, remote) else {
         return;
     };
 
-    let (remote_type, hash) = match entry.ty {
-        RemoteType::Pve => ("pve", format!("v1::=node/{node}::apt")),
-        RemoteType::Pbs => ("pbs", "#pbsServerAdministration:updates".to_string()),
-    };
-
     if entry.authid.is_token() {
+        let hash = match entry.ty {
+            RemoteType::Pve => format!("v1::=node/{node}::apt"),
+            RemoteType::Pbs => "#pbsServerAdministration:updates".to_string(),
+        };
         if let Some(url) = get_deep_url_low_level(link, remote, None, &hash) {
             let _ = gloo_utils::window().open_with_url(&url.href());
         }
         return;
     }
 
-    let url = format!(
-        "?console=upgrade&xtermjs=1&remote-type={remote_type}&remote={}&node={}",
-        percent_encode_component(remote),
-        percent_encode_component(node),
-    );
-
+    let url = upgrade_shell_url(entry.ty, remote, node);
     let result = gloo_utils::window().open_with_url_and_target_and_features(
         &url,
         "_blank",
@@ -157,6 +149,16 @@ pub(crate) fn open_upgrade_shell<C: yew::Component>(
         Ok(None) => log::error!("unable to open console window"),
         Err(err) => log::error!("unable to open console window: {err:?}"),
     }
+}
+
+pub(crate) fn upgrade_shell_url(remote_type: RemoteType, remote: &str, node: &str) -> String {
+    use proxmox_yew_comp::percent_encoding::percent_encode_component;
+
+    format!(
+        "/?console=upgrade&xtermjs=1&remote-type={remote_type}&remote={}&node={}",
+        percent_encode_component(remote),
+        percent_encode_component(node),
+    )
 }
 
 /// Get a deep link to the given remote/id pair

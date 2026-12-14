@@ -1001,16 +1001,14 @@ impl LoadableComponent for GuestPanelComp {
                         ));
                     }
                 }
-                Some(
-                    Dialog::new(tr!("Console - {0}", guest_info.vmid))
-                        .min_width(900)
-                        .min_height(650)
-                        .max_height("90vh")
-                        .resizable(true)
-                        .on_close(ctx.link().change_view_callback(|_| None))
-                        .with_child(console)
-                        .into(),
-                )
+                Some(html! {
+                    <crate::widget::ConsoleDialog
+                        title={tr!("Console - {0}", guest_info.vmid)}
+                        console={Html::from(console)}
+                        on_close={ctx.link().change_view_callback(|_| None)}
+                        separate_tab={true}
+                    />
+                })
             }
             ViewState::Detail(key) => {
                 let entry = self.store.read().lookup_record(key).cloned()?;

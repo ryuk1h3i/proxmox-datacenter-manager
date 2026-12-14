@@ -1,3 +1,6 @@
+mod console_dialog;
+pub(crate) use console_dialog::ConsoleDialog;
+
 mod migrate_window;
 pub use migrate_window::MigrateWindow;
 

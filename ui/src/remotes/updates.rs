@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use futures::Future;
 use yew::virtual_dom::{Key, VComp, VNode};
-use yew::{Html, Properties, html};
+use yew::{AttrValue, Callback, Html, Properties, html};
 
 use pdm_api_types::remote_updates::{
     NodeUpdateStatus, NodeUpdateSummary, ProductRepositoryStatus, RemoteUpdateStatus, UpdateSummary,
@@ -18,9 +18,9 @@ use pwt::widget::data_table::{DataTableCellRenderArgs, DataTableCellRenderer};
 use proxmox_deb_version;
 
 use proxmox_yew_comp::{
-    AptPackageManager, AptRepositories, ExistingProduct, LoadableComponent,
+    AptPackageManager, AptRepositories, ConsoleType, ExistingProduct, LoadableComponent,
     LoadableComponentContext, LoadableComponentMaster, LoadableComponentScope,
-    LoadableComponentScopeExt, LoadableComponentState,
+    LoadableComponentScopeExt, LoadableComponentState, XTermJs,
 };
 use pwt::props::{CssBorderBuilder, CssPaddingBuilder, WidgetStyleBuilder};
 use pwt::widget::{ActionIcon, Button, Container, Panel, Progress, Tooltip};
@@ -123,6 +123,8 @@ enum RemoteUpdateTreeMsg {
     KeySelected(Option<Key>),
     RefreshAll,
     RefreshFinished,
+    OpenUpgradeConsole(RemoteType, String, String),
+    CloseUpgradeConsole,
 }
 
 struct UpdateTreeComponent {
@@ -131,13 +133,10 @@ struct UpdateTreeComponent {
     selection: Selection,
     selected_entry: Option<UpdateTreeEntry>,
     refreshing: bool,
+    upgrade_console: Option<(AttrValue, Html)>,
 }
 
-pwt::impl_deref_mut_property!(
-    UpdateTreeComponent,
-    state,
-    LoadableComponentState<()>
-);
+pwt::impl_deref_mut_property!(UpdateTreeComponent, state, LoadableComponentState<()>);
 
 fn default_sorter(a: &UpdateTreeEntry, b: &UpdateTreeEntry) -> Ordering {
     a.name().cmp(b.name())
@@ -222,12 +221,8 @@ fn render_upgrade_action(
     }
 
     let has_updates = node_entry.summary.number_of_updates > 0;
-    let link = link.clone();
-    let remote = node_entry.remote.clone();
-    let node = node_entry.node.clone();
-
     let tip = if has_updates {
-        tr!("Open the update panel of this node on its remote")
+        tr!("Open the upgrade console for this node")
     } else {
         tr!("No updates available")
     };
@@ -236,10 +231,28 @@ fn render_upgrade_action(
         ActionIcon::new("fa fa-fw fa-arrow-circle-o-up")
             .disabled(!has_updates)
             .aria_label(tr!("Upgrade"))
-            .on_activate(move |_| crate::open_upgrade_shell(&link, &remote, &node)),
+            .on_activate(upgrade_action(
+                link,
+                node_entry.ty,
+                &node_entry.remote,
+                &node_entry.node,
+            )),
     )
     .tip(tip)
     .into()
+}
+
+fn upgrade_action<T: 'static>(
+    link: &LoadableComponentScope<UpdateTreeComponent>,
+    ty: RemoteType,
+    remote: &str,
+    node: &str,
+) -> Callback<T> {
+    let remote = remote.to_owned();
+    let node = node.to_owned();
+    link.callback(move |_| {
+        RemoteUpdateTreeMsg::OpenUpgradeConsole(ty, remote.clone(), node.clone())
+    })
 }
 
 fn build_store_from_response(update_summary: UpdateSummary) -> SlabTree<UpdateTreeEntry> {
@@ -382,6 +395,7 @@ impl LoadableComponent for UpdateTreeComponent {
             selection,
             selected_entry: None,
             refreshing: false,
+            upgrade_console: None,
         }
     }
 
@@ -403,6 +417,37 @@ impl LoadableComponent for UpdateTreeComponent {
 
     fn update(&mut self, ctx: &LoadableComponentContext<Self>, msg: Self::Message) -> bool {
         match msg {
+            Self::Message::OpenUpgradeConsole(ty, remote, node) => {
+                let can_run_upgrade = crate::get_remote(ctx.link(), &remote)
+                    .is_some_and(|entry| entry.authid.to_string() == "root@pam");
+                let title = tr!("Upgrade console - {0} ({1})", remote, node);
+                let console_node = match ty {
+                    RemoteType::Pve => node.as_str(),
+                    RemoteType::Pbs => "localhost",
+                };
+                let console = if can_run_upgrade {
+                    html! {
+                        <iframe class="pwt-flex-fit"
+                            title={title.clone()}
+                            src={crate::upgrade_shell_url(ty, &remote, console_node)} />
+                    }
+                } else {
+                    let console_type = match ty {
+                        RemoteType::Pve => ConsoleType::RemotePveLoginShell(remote),
+                        RemoteType::Pbs => ConsoleType::RemotePbsLoginShell(remote),
+                    };
+                    XTermJs::new()
+                        .node_name(console_node.to_owned())
+                        .console_type(console_type)
+                        .into()
+                };
+                self.upgrade_console = Some((title.into(), console));
+                return true;
+            }
+            Self::Message::CloseUpgradeConsole => {
+                self.upgrade_console = None;
+                return true;
+            }
             Self::Message::LoadFinished(updates) => {
                 let data = build_store_from_response(updates);
                 self.store.write().update_root_tree(data);
@@ -453,6 +498,15 @@ impl LoadableComponent for UpdateTreeComponent {
             .class("pwt-flex-direction-row")
             .with_child(self.render_update_tree_panel(ctx))
             .with_child(self.render_update_list_panel(ctx))
+            .with_optional_child(self.upgrade_console.as_ref().map(|(title, console)| {
+                html! {
+                    <crate::widget::ConsoleDialog
+                        title={title.clone()}
+                        console={console.clone()}
+                        on_close={ctx.link().callback(|_| Self::Message::CloseUpgradeConsole)}
+                    />
+                }
+            }))
             .into()
     }
 }
@@ -539,12 +593,7 @@ impl UpdateTreeComponent {
                         .task_base_url(task_base_url)
                         .enable_upgrade(true)
                         .subscription_url(subscription_url.clone())
-                        .on_upgrade({
-                            let link = ctx.link().clone();
-                            let remote = remote.clone();
-                            let node = node.clone();
-                            move |_| crate::open_upgrade_shell(&link, &remote, &node)
-                        });
+                        .on_upgrade(upgrade_action(ctx.link(), *ty, remote, node));
 
                     let product = match ty {
                         RemoteType::Pve => ExistingProduct::PVE,
