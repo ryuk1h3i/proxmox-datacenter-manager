@@ -36,7 +36,7 @@ all: $(COMPILED_OUTPUT)
 dist:
 	mkdir dist
 
-dist/pdm-ui.js dist/pdm-ui_bg.wasm &: $(shell find src -name '*.rs')
+dist/pdm-ui.js dist/pdm-ui_bg.wasm &: $(shell find src -name '*.rs') src/widget/console_dialog.css
 	proxmox-wasm-builder build -n pdm-ui --release --optimize
 
 .PHONY: rebuild

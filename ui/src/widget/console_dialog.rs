@@ -2,6 +2,8 @@ use pwt::prelude::*;
 use pwt::props::{ContainerBuilder, WidgetStyleBuilder};
 use pwt::widget::{ActionIcon, Dialog, Tooltip};
 
+const CONSOLE_STYLE: &str = include_str!("console_dialog.css");
+
 #[derive(Properties, PartialEq)]
 pub(crate) struct ConsoleDialogProps {
     pub title: AttrValue,
@@ -72,7 +74,8 @@ pub(crate) fn ConsoleDialog(props: &ConsoleDialogProps) -> Html {
 
     dialog
         .with_child(html! {
-            <div ref={content} class={classes!("pwt-flex-fit", (*maximized).then_some("pdm-console-maximized"))}>
+            <div ref={content} class={classes!("pdm-console-content", "pwt-flex-fit", (*maximized).then_some("pdm-console-maximized"))}>
+                <style>{CONSOLE_STYLE}</style>
                 {props.console.clone()}
             </div>
         })
